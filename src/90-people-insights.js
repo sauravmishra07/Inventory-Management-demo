@@ -157,7 +157,7 @@ PAGES.attendance = {
     SEG_HANDLERS.atTabs = v => { AT.tab = v; rerender(); };
     const on = (id, k) => { const el = $(id); if (el) el.onchange = () => { AT[k] = el.value; rerender(); }; };
     on('#atDate', 'date'); on('#atDept', 'dept'); on('#atMonth', 'month'); on('#atEmp', 'emp');
-    if (AT.tab === 'rep' && window._attRep) mkChart('cAtt', { type: 'bar', data: { labels: window._attRep.map(r => r.d), datasets: [{ label: 'Attendance %', data: window._attRep.map(r => +r.pct.toFixed(1)), backgroundColor: SER[0], borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 26 }] }, options: { scales: { x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, font: { size: 10.5 } } }, y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%', maxTicksLimit: 5 } } }, plugins: { tooltip: { fmt: v => v + '%' } } } });
+    if (AT.tab === 'rep' && window._attRep) mkChart('cAtt', { type: 'bar', data: { labels: window._attRep.map(r => r.d), datasets: [{ label: 'Attendance %', data: window._attRep.map(r => +r.pct.toFixed(1)), backgroundColor: SER[0], hoverBackgroundColor: '#0B7A61', maxBarThickness: 30 }] }, options: { layout: { padding: { top: 18 } }, scales: { x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, color: '#5C6876', font: { size: 11 } } }, y: { beginAtZero: true, max: 112, ticks: { stepSize: 25, callback: v => v <= 100 ? v + '%' : '' } } }, plugins: { barTrack: { on: false }, barLabels: { on: true, fmt: v => Math.round(v) + '%' }, tooltip: { fmt: v => v + '%' } } } });
     setTimeout(() => FLASH = null, 1800);
   },
 };
@@ -261,9 +261,10 @@ PAGES.reports = {
   },
   mount() {
     $('#rFrom').onchange = e => { RP.from = e.target.value; rerender(); }; $('#rTo').onchange = e => { RP.to = e.target.value; rerender(); };
-    const [l, v, n] = window._rep.chart; const hz = l.length > 8;
-    mkChart('cRep', { type: 'bar', data: { labels: l, datasets: [{ label: n, data: v, backgroundColor: SER[0], hoverBackgroundColor: '#0B7A61', borderRadius: hz ? { topRight: 4, bottomRight: 4 } : { topLeft: 4, topRight: 4 }, borderSkipped: hz ? 'left' : 'bottom', maxBarThickness: 22 }] },
-      options: { indexAxis: hz ? 'y' : 'x', scales: { x: { grid: { display: !hz ? false : true }, ticks: { maxRotation: 0, autoSkip: !hz, font: { size: 10.5 } }, beginAtZero: true }, y: { grid: { display: hz ? false : true }, beginAtZero: true, ticks: { font: { size: 10.5 }, autoSkip: false } } }, plugins: { tooltip: { fmt: x => window._rep.money ? fINR0(x) : fN(x) } } } });
+    const [l, v, n] = window._rep.chart; const hz = l.length > 8; if (hz) $('#cRep').parentElement.style.height = Math.max(240, l.length * 28 + 16) + 'px';
+    mkChart('cRep', { type: 'bar', data: { labels: hz ? l : l.map(x => wrapLbl(String(x))), datasets: [{ label: n, data: v, backgroundColor: SER[0], hoverBackgroundColor: '#0B7A61', maxBarThickness: hz ? 14 : 36, barPercentage: hz ? .72 : .86 }] },
+      options: { indexAxis: hz ? 'y' : 'x', layout: { padding: { top: hz ? 0 : 18 } }, scales: { x: hz ? { display: false, beginAtZero: true, grace: '16%' } : { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, color: '#5C6876', font: { size: 11 } } }, y: hz ? { grid: { display: false }, ticks: { color: '#3B4754', font: { size: 11 }, autoSkip: false } } : { beginAtZero: true, grace: '8%', ticks: { maxTicksLimit: 5, callback: x => window._rep.money ? '₹' + kfmt(x) : kfmt(x) } } },
+        plugins: { barTrack: { on: hz }, barLabels: { on: true, fmt: x => window._rep.money ? '₹' + kfmt(x) : fN(x) }, tooltip: { fmt: x => window._rep.money ? fINR0(x) : fN(x) } } } });
   },
 };
 ACT.repSel = id => { RP.id = id; rerender(); };

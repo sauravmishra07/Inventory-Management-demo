@@ -417,8 +417,8 @@ PAGES.usage = {
     const rows = usageRows(); const days = []; const f = pd(UR.from || isoD(addDays(today(), -13))); const t = pd(UR.to || isoD(today()));
     for (let d = new Date(f); d <= t && days.length < 62; d = addDays(d, 1)) days.push(isoD(d));
     const ser = dept => days.map(k => rows.filter(x => x.dept === dept && dayKey(x.at) === k).reduce((s, x) => s + x.qty, 0));
-    mkChart('cUsage', { type: 'bar', data: { labels: days.map(fDateS), datasets: [{ label: 'Resin', data: ser('Resin'), backgroundColor: SER[0], borderRadius: 3, maxBarThickness: 16, stack: 's' }, { label: 'Distillation', data: ser('Distillation'), backgroundColor: SER[2], borderRadius: 3, maxBarThickness: 16, stack: 's' }] },
-      options: { interaction: { mode: 'index', intersect: false }, datasets: { bar: { borderColor: '#fff', borderWidth: { top: 2 } } }, scales: { x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 12 } }, y: { stacked: true, beginAtZero: true, ticks: { maxTicksLimit: 5, callback: v => v >= 1000 ? v / 1000 + 'K' : v } } } } });
+    mkChart('cUsage', { type: 'bar', data: { labels: days.map(fDateS), datasets: [{ label: 'Resin', data: ser('Resin'), backgroundColor: SER[0], hoverBackgroundColor: '#0B7A61', borderRadius: stackRadius, borderSkipped: false, maxBarThickness: 18, stack: 's' }, { label: 'Distillation', data: ser('Distillation'), backgroundColor: SER[2], hoverBackgroundColor: '#2F63A6', borderRadius: stackRadius, borderSkipped: false, maxBarThickness: 18, stack: 's' }] },
+      options: { interaction: { mode: 'index', intersect: false }, datasets: { bar: { borderColor: '#fff', borderWidth: { top: 2 } } }, scales: { x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 12 } }, y: { stacked: true, beginAtZero: true, ticks: { maxTicksLimit: 5, callback: kfmt } } } } });
   },
 };
 ACT.usageClear = () => { Object.keys(UR).forEach(k => UR[k] = ''); rerender(); };

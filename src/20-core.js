@@ -205,15 +205,53 @@ function chartDefaults() {
   Chart.defaults.plugins.legend.display = false; Chart.defaults.animation.duration = REDUCED ? 0 : 900; Chart.defaults.animation.easing = 'easeOutCubic';
   Chart.defaults.maintainAspectRatio = false; Chart.defaults.plugins.tooltip.enabled = false;
   Chart.defaults.plugins.tooltip.external = extTooltip;
-  Chart.defaults.scale.grid.color = '#EEF0F3'; Chart.defaults.scale.border.display = false;
+  Chart.defaults.scale.grid.color = '#E9ECF0'; Chart.defaults.scale.border.display = false; Chart.defaults.scale.border.dash = [3, 4];
+  Chart.defaults.scale.grid.drawTicks = false; Chart.defaults.scale.ticks.padding = 8;
+  Object.assign(Chart.defaults.elements.bar, { borderRadius: 5, borderSkipped: 'start' });
+  Chart.defaults.datasets.bar.categoryPercentage = .74; Chart.defaults.datasets.bar.barPercentage = .86;
+  Chart.register(BAR_HOVER, BAR_TRACK, BAR_LABELS);
 }
+/* --- bar chart polish: hover band, background tracks, direct value labels --- */
+const isBarChart = ch => ch.config.type === 'bar' || ch.data.datasets.some(d => d.type === 'bar');
+const rrect = (ctx, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+const BAR_HOVER = { id: 'barHover', beforeDatasetsDraw(ch) {
+  if (!isBarChart(ch)) return; const a = ch.getActiveElements(); if (!a.length) return;
+  const hz = ch.options.indexAxis === 'y', ca = ch.chartArea, n = ch.data.labels.length || 1, el = a[0].element, ctx = ch.ctx;
+  ctx.save(); ctx.fillStyle = 'rgba(16,24,40,.05)';
+  if (hz) { const h = ca.height / n; rrect(ctx, ca.left - 4, el.y - h / 2, ca.width + 8, h, 6); } else { const w = ca.width / n; rrect(ctx, el.x - w / 2, ca.top - 4, w, ca.height + 8, 6); }
+  ctx.fill(); ctx.restore();
+} };
+const BAR_TRACK = { id: 'barTrack', beforeDatasetsDraw(ch, _, o) {
+  if (!o || !o.on) return; const meta = ch.getDatasetMeta(0), ca = ch.chartArea, hz = ch.options.indexAxis === 'y', ctx = ch.ctx;
+  ctx.save(); ctx.fillStyle = '#F1F3F5';
+  meta.data.forEach(el => { const p = el.getProps(['x', 'y', 'width', 'height'], true); if (hz) rrect(ctx, ca.left, p.y - p.height / 2, ca.width, p.height, 5); else rrect(ctx, p.x - p.width / 2, ca.top, p.width, ca.bottom - ca.top, 5); ctx.fill(); });
+  ctx.restore();
+} };
+const BAR_LABELS = { id: 'barLabels', afterDatasetsDraw(ch, _, o) {
+  if (!o || !o.on) return; const fmt = o.fmt || fN, hz = ch.options.indexAxis === 'y', ca = ch.chartArea, ctx = ch.ctx;
+  const di = ch.data.datasets.length - 1, meta = ch.getDatasetMeta(di); if (meta.hidden) return;
+  ctx.save(); ctx.font = "600 11.5px Inter, system-ui, sans-serif";
+  meta.data.forEach((el, i) => {
+    const v = ch.data.datasets[di].data[i]; if (v == null) return; const t = fmt(v), tw = ctx.measureText(t).width, p = el.getProps(['x', 'y', 'base', 'width', 'height'], true);
+    if (hz) { let x = p.x + 8; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#3B4754'; if (x + tw > ca.right) { x = p.x - 8 - tw; ctx.fillStyle = '#fff'; } ctx.fillText(t, x, p.y); }
+    else { ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#3B4754'; ctx.fillText(t, p.x, Math.max(p.y - 6, ca.top + 10)); }
+  });
+  ctx.restore();
+} };
+/* rounded top only on the highest non-zero segment of a stacked bar */
+const stackTop = c => { const ds = c.chart.data.datasets; for (let i = ds.length - 1; i > c.datasetIndex; i--) if (c.chart.isDatasetVisible(i) && ds[i].data[c.dataIndex] > 0) return 0; return 5; };
+const stackRadius = c => { const r = stackTop(c); return { topLeft: r, topRight: r, bottomLeft: 0, bottomRight: 0 }; };
+/* split long axis labels onto two lines */
+const wrapLbl = (s, n = 13) => { if (s.length <= n) return s; const w = s.split(' '); const a = []; let cur = ''; w.forEach(x => { if ((cur + ' ' + x).trim().length > n && cur) { a.push(cur); cur = x; } else cur = (cur + ' ' + x).trim(); }); a.push(cur); return a.slice(0, 2); };
+const kfmt = v => v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0).replace(/\.0$/, '') + 'K' : fN(v);
 function extTooltip(ctx) {
   const tip = $('#ctip'); const t = ctx.tooltip;
   if (t.opacity === 0) { tip.style.opacity = 0; return; }
-  const fmt = ctx.chart.options.plugins.tooltip.fmt || (v => fN(v) + ' kg');
+  const raw = (ctx.chart.config.options.plugins || {}).tooltip || {}; // raw config: Chart.js would treat these functions as scriptable options
+  const fmt = raw.fmt || (v => fN(v) + ' kg');
   const title = (t.title || []).join(' ');
   const rows = (t.dataPoints || []).map(dp => { const c = dp.dataset.tipColor ? dp.dataset.tipColor(dp) : (Array.isArray(dp.dataset.backgroundColor) ? dp.dataset.backgroundColor[dp.dataIndex] : (dp.dataset.borderColor && dp.dataset.type === 'line' ? dp.dataset.borderColor : dp.dataset.backgroundColor)); return `<div class="r"><i style="background:${c}"></i>${esc(dp.dataset.label || dp.label)}<b>${fmt(dp.raw, dp)}</b></div>`; }).join('');
-  const extra = ctx.chart.options.plugins.tooltip.extra ? ctx.chart.options.plugins.tooltip.extra(t.dataPoints) : '';
+  const extra = raw.extra ? raw.extra(t.dataPoints) : '';
   tip.innerHTML = `<div class="h">${esc(title)}</div>${rows}${extra}`;
   const r = ctx.chart.canvas.getBoundingClientRect(); let x = r.left + t.caretX + 14; let y = r.top + t.caretY - 10;
   if (x + tip.offsetWidth > innerWidth - 10) x = r.left + t.caretX - tip.offsetWidth - 14;

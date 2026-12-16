@@ -122,7 +122,7 @@ function dashBody() {
   </div>
   <div class="grid g2 mt">
     <div class="card"><div class="card-h"><div><h3>Material flow</h3><div class="sub">Quantity moving through each stage · ${PERIOD_LABEL[DASH.period].toLowerCase()}</div></div><button class="link-btn" data-nav="flow">Details ${ic('arrow-right')}</button></div>
-      <div class="card-b"><div class="mflow">${flowStages.map((f, i) => `<div class="mf-row" title="${f[0]}: ${fQ(f[1])}"><span class="lbl">${f[0]}</span><div class="mf-track"><div class="mf-bar" data-w="${f[1] / fMax * 100}" style="background:${i < 3 ? SER[0] : i < 5 ? SER[2] : i < 7 ? SER[0] : SER[1]};opacity:${1 - (i % 3) * 0.12}"></div></div><span class="v">${fN(f[1])} <small>kg</small></span></div>`).join('')}</div>
+      <div class="card-b"><div class="mflow">${flowStages.map((f, i) => `<div class="mf-row" title="${f[0]}: ${fQ(f[1])}"><span class="lbl">${f[0]}</span><div class="mf-track"><div class="mf-bar" data-w="${f[1] / fMax * 100}" style="background:${i < 3 ? SER[0] : i < 5 ? SER[2] : i < 7 ? SER[0] : SER[1]}"></div></div><span class="v">${fN(f[1])} <small>kg</small></span></div>`).join('')}</div>
       <div class="legend" style="margin-top:14px"><span><i style="background:${SER[0]}"></i>Receiving & quality</span><span><i style="background:${SER[2]}"></i>Production</span><span><i style="background:${SER[1]}"></i>Dispatch</span></div></div></div>
     <div class="card"><div class="card-h"><div><h3>Department performance</h3><div class="sub">Records processed · ${PERIOD_LABEL[DASH.period].toLowerCase()} · hover for turnaround</div></div></div>
       <div class="card-b"><div class="chart-box sm"><canvas id="cDept"></canvas></div><div id="deptStats" class="summary-bar mt"></div></div></div>
@@ -171,9 +171,9 @@ function drawProdChart() {
   mkChart('cProd', {
     data: { labels, datasets: [
       { type: 'line', label: 'Material consumption', data: cons, borderColor: SER[1], backgroundColor: SER[1], borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: '#fff', tension: .35, order: 0 },
-      { type: 'bar', label: 'Production output', data: out, backgroundColor: SER[0], hoverBackgroundColor: '#0B7A61', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 18, categoryPercentage: .7, order: 1 },
+      { type: 'bar', label: 'Production output', data: out, backgroundColor: SER[0], hoverBackgroundColor: '#0B7A61', maxBarThickness: 20, order: 1 },
     ] },
-    options: { interaction: { mode: 'index', intersect: false }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 14 } }, y: { beginAtZero: true, ticks: { callback: v => v >= 1000 ? (v / 1000) + 'K' : v, maxTicksLimit: 6 } } },
+    options: { interaction: { mode: 'index', intersect: false }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 14 } }, y: { beginAtZero: true, grid: { color: '#E9ECF0' }, ticks: { callback: kfmt, maxTicksLimit: 5 } } },
       plugins: { tooltip: { extra: dps => { const o = dps.find(d => d.dataset.type === 'bar')?.raw || 0, c = dps.find(d => d.dataset.type === 'line')?.raw || 0; return c ? `<div class="r" style="border-top:1px solid #2C3846;margin-top:6px;padding-top:6px">Output / consumption<b>${(o / c * 100).toFixed(0)}%</b></div>` : ''; } } } },
   });
 }
@@ -192,9 +192,9 @@ function drawDashCharts() {
   ].map(([n, arr, f, lim, lbl]) => { const t = arr.map(f).filter(x => x !== null); return { n, c: arr.length, avg: avg(t), sla: pct(t, lim), lim, lbl }; });
   window._deptPerf = d;
   mkChart('cDept', {
-    type: 'bar', data: { labels: d.map(x => x.n), datasets: [{ label: 'Records processed', data: d.map(x => x.c), backgroundColor: SER[2], hoverBackgroundColor: '#2F63A6', borderRadius: { topRight: 4, bottomRight: 4 }, borderSkipped: 'left', maxBarThickness: 22 }] },
-    options: { indexAxis: 'y', scales: { x: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 6 } }, y: { grid: { display: false }, ticks: { color: '#5C6876', font: { size: 12, weight: 500 } } } },
-      plugins: { tooltip: { fmt: v => fN(v), extra: dps => { const x = d[dps[0].dataIndex]; return `<div class="r">Avg ${x.lbl}<b>${x.avg ? x.avg.toFixed(1) + ' h' : '—'}</b></div><div class="r">Within ${x.lim} h target<b>${x.c ? x.sla + '%' : '—'}</b></div>`; } } } },
+    type: 'bar', data: { labels: d.map(x => x.n), datasets: [{ label: 'Records processed', data: d.map(x => x.c), backgroundColor: SER[2], hoverBackgroundColor: '#2F63A6', maxBarThickness: 16, barPercentage: .7 }] },
+    options: { indexAxis: 'y', layout: { padding: { right: 6 } }, scales: { x: { display: false, beginAtZero: true, grace: '12%' }, y: { grid: { display: false }, ticks: { color: '#3B4754', font: { size: 12, weight: 500 } } } },
+      plugins: { barTrack: { on: true }, barLabels: { on: true, fmt: v => fN(v) }, tooltip: { fmt: v => fN(v), extra: dps => { const x = d[dps[0].dataIndex]; return `<div class="r">Avg ${x.lbl}<b>${x.avg ? x.avg.toFixed(1) + ' h' : '—'}</b></div><div class="r">Within ${x.lim} h target<b>${x.c ? x.sla + '%' : '—'}</b></div>`; } } } },
   });
   $('#deptStats').innerHTML = d.map(x => `<div><div class="l">${x.n} · within target</div><div class="v">${x.c ? x.sla + '%' : '—'}</div></div>`).join('');
 }
